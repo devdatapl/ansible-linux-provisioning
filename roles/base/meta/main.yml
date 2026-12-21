@@ -1,0 +1,12 @@
+galaxy_info:
+  role_name: base
+  author: golvoaz
+  description: Baseline for Debian/Ubuntu hosts (packages, admin users, sudo, sysctl, auto-updates)
+  license: MIT
+  min_ansible_version: "2.16"
+  platforms:
+    - name: Ubuntu
+      versions: [noble]
+    - name: Debian
+      versions: [bookworm]
+dependencies: []

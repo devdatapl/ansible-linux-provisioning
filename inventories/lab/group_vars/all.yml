@@ -1,0 +1,11 @@
+ansible_user: ops
+
+base_admin_users:
+  - name: ops
+    ssh_keys:
+      - "ssh-ed25519 AAAA...replace-with-your-public-key ops@laptop"
+
+ssh_hardening_allow_groups: [sshusers]
+
+firewall_allowed_tcp_ports: [9100]          # node_exporter, scraped by Prometheus
+firewall_allowed_sources: [192.0.2.0/24]    # only the lab network may reach these ports

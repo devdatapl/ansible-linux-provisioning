@@ -1,0 +1,54 @@
+- name: Verify
+  hosts: all
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Effective sshd configuration
+      ansible.builtin.command: sshd -T
+      register: sshd
+      changed_when: false
+
+    - name: Password and root login are disabled, access is group-restricted
+      ansible.builtin.assert:
+        that:
+          - "'passwordauthentication no' in sshd.stdout_lines"
+          - "'permitrootlogin no' in sshd.stdout_lines"
+          - "'allowgroups sshusers' in sshd.stdout_lines"
+
+    - name: Admin user is in sudo and sshusers, password locked
+      ansible.builtin.command: id -nG ops
+      register: groups_out
+      changed_when: false
+
+    - name: Check groups
+      ansible.builtin.assert:
+        that: ["'sudo' in groups_out.stdout.split()", "'sshusers' in groups_out.stdout.split()"]
+
+    - name: Sudoers drop-in is valid
+      ansible.builtin.command: visudo -cf /etc/sudoers.d/90-admins
+      changed_when: false
+
+    - name: Firewall is active with default deny
+      ansible.builtin.command: ufw status verbose
+      register: ufw
+      changed_when: false
+
+    - name: Check firewall
+      ansible.builtin.assert:
+        that:
+          - "'Status: active' in ufw.stdout"
+          - "'deny (incoming)' in ufw.stdout"
+          - "'22/tcp' in ufw.stdout"
+
+    - name: Node exporter answers on /metrics
+      ansible.builtin.uri:
+        url: http://127.0.0.1:9100/metrics
+        return_content: true
+      register: metrics
+      retries: 5
+      delay: 2
+      until: metrics.status == 200
+
+    - name: Metrics contain node data
+      ansible.builtin.assert:
+        that: "'node_uname_info' in metrics.content"

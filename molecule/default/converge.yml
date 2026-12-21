@@ -1,0 +1,9 @@
+# k3s is not converged here: it needs a real kernel (VM), see README.
+- name: Converge
+  hosts: all
+  become: true
+  roles:
+    - base
+    - ssh_hardening
+    - firewall
+    - node_exporter

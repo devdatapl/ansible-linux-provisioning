@@ -1,0 +1,88 @@
+- name: Validate role parameter
+  ansible.builtin.assert:
+    that: k3s_role in ['server', 'agent']
+    quiet: true
+
+- name: Check installed k3s version
+  ansible.builtin.command: /usr/local/bin/k3s --version
+  register: k3s_installed
+  changed_when: false
+  failed_when: false
+
+# Binary + checksum instead of "curl | sh": the version is pinned, the download
+# is verified, and the run is idempotent and visible in the diff.
+- name: Install k3s binary (checksum verified)
+  ansible.builtin.get_url:
+    url: "{{ k3s_release_url }}/k3s{{ k3s_binary_suffix_map[ansible_facts['architecture']] }}"
+    dest: /usr/local/bin/k3s
+    checksum: "sha256:{{ k3s_release_url }}/sha256sum-{{ k3s_checksum_suffix_map[ansible_facts['architecture']] }}.txt"
+    mode: "0755"
+    force: true
+  when: k3s_version not in (k3s_installed.stdout | default(''))
+  notify: Restart k3s
+
+- name: Config directory
+  ansible.builtin.file:
+    path: /etc/rancher/k3s
+    state: directory
+    mode: "0700"
+
+- name: Audit policy (server only)
+  ansible.builtin.copy:
+    src: audit-policy.yaml
+    dest: /etc/rancher/k3s/audit-policy.yaml
+    mode: "0600"
+  when: k3s_role == 'server' and k3s_audit_log
+  notify: Restart k3s
+
+- name: Join token for agents (read from the first server, never stored in Git)
+  when: k3s_role == 'agent'
+  block:
+    - name: Read node token from the first server
+      ansible.builtin.slurp:
+        src: /var/lib/rancher/k3s/server/node-token
+      register: k3s_node_token
+      delegate_to: "{{ groups['k3s_servers'][0] }}"
+      no_log: true
+
+    - name: Remember token for the config template
+      ansible.builtin.set_fact:
+        k3s_token: "{{ k3s_node_token.content | b64decode | trim }}"
+      no_log: true
+
+- name: K3s config file
+  ansible.builtin.template:
+    src: config.yaml.j2
+    dest: /etc/rancher/k3s/config.yaml
+    mode: "0600"
+  no_log: "{{ k3s_role == 'agent' }}"
+  notify: Restart k3s
+
+- name: Systemd unit
+  ansible.builtin.template:
+    src: k3s.service.j2
+    dest: /etc/systemd/system/k3s.service
+    mode: "0644"
+  notify: Restart k3s
+
+- name: Enable and start k3s
+  ansible.builtin.systemd_service:
+    name: k3s
+    enabled: true
+    state: started
+    daemon_reload: true
+
+- name: Open flannel VXLAN between cluster nodes
+  community.general.ufw:
+    rule: allow
+    port: "8472"
+    proto: udp
+    from_ip: "{{ item }}"
+  loop: "{{ firewall_allowed_sources | default(['any']) }}"
+  when: firewall_enabled | default(true)
+
+- name: Wait until the node reports Ready
+  ansible.builtin.command: >-
+    /usr/local/bin/k3s kubectl wait --for=condition=Ready node/{{ ansible_facts['hostname'] }} --timeout=180s
+  changed_when: false
+  delegate_to: "{{ groups['k3s_servers'][0] }}"

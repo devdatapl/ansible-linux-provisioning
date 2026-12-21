@@ -1,0 +1,18 @@
+# Log who touched secrets and RBAC; metadata only, so secret values never reach the log.
+apiVersion: audit.k8s.io/v1
+kind: Policy
+omitStages: [RequestReceived]
+rules:
+  - level: Metadata
+    resources:
+      - group: ""
+        resources: [secrets, configmaps, serviceaccounts/token]
+  - level: Metadata
+    resources:
+      - group: rbac.authorization.k8s.io
+  - level: None
+    users: ["system:kube-proxy"]
+  - level: None
+    nonResourceURLs: ["/healthz*", "/readyz*", "/livez*", "/metrics"]
+  - level: Metadata
+    verbs: [create, update, patch, delete]

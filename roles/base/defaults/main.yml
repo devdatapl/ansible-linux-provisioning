@@ -1,0 +1,27 @@
+base_timezone: Europe/Berlin
+base_packages:
+  - ca-certificates
+  - curl
+  - jq
+  - chrony
+  - tzdata
+  - unattended-upgrades
+  - sudo
+# Each entry: {name, ssh_keys: [...], groups: [...] (optional)}
+base_admin_users: []
+base_admin_group: sudo
+base_sshusers_group: sshusers
+base_unattended_upgrades_enabled: true
+# Containers share the host kernel and cannot change these values: in Molecule
+# the file is written but not applied (base_sysctl_apply: false).
+base_sysctl_apply: true
+base_sysctl:
+  net.ipv4.conf.all.rp_filter: 1
+  net.ipv4.conf.all.accept_redirects: 0
+  net.ipv4.conf.all.send_redirects: 0
+  net.ipv4.conf.all.log_martians: 1
+  net.ipv6.conf.all.accept_redirects: 0
+  kernel.kptr_restrict: 2
+  kernel.dmesg_restrict: 1
+  fs.protected_symlinks: 1
+  fs.protected_hardlinks: 1

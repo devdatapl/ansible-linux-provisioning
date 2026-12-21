@@ -1,0 +1,38 @@
+- name: Lockout guard - at least one admin user with an SSH key in an allowed group
+  ansible.builtin.assert:
+    that:
+      - (base_admin_users | default([]) | selectattr('ssh_keys', 'defined') | list | length) > 0
+      - (base_sshusers_group | default('sshusers')) in ssh_hardening_allow_groups
+    fail_msg: >-
+      Applying this config would disable password login while no admin user with an SSH key
+      is defined. Set base_admin_users or ssh_hardening_lockout_guard=false (only if you know why).
+    quiet: true
+  when: ssh_hardening_lockout_guard
+
+- name: Install OpenSSH server
+  ansible.builtin.apt:
+    name: openssh-server
+    state: present
+
+- name: Ensure privilege separation directory exists (needed by sshd -t)
+  ansible.builtin.file:
+    path: /run/sshd
+    state: directory
+    mode: "0755"
+
+- name: Hardened sshd drop-in (validated with sshd -t before it is installed)
+  ansible.builtin.template:
+    src: 10-hardening.conf.j2
+    dest: /etc/ssh/sshd_config.d/10-hardening.conf
+    mode: "0600"
+    validate: /usr/sbin/sshd -t -f %s
+  notify: Restart sshd
+
+- name: Make sure the main config includes the drop-in directory
+  ansible.builtin.lineinfile:
+    path: /etc/ssh/sshd_config
+    regexp: '^Include /etc/ssh/sshd_config.d/\*\.conf'
+    line: Include /etc/ssh/sshd_config.d/*.conf
+    insertbefore: BOF
+    validate: /usr/sbin/sshd -t -f %s
+  notify: Restart sshd

@@ -1,0 +1,14 @@
+k3s_version: v1.37.2+k3s1
+k3s_role: server               # server | agent
+k3s_server_url: "https://{{ hostvars[groups['k3s_servers'][0]]['ansible_host'] | default(groups['k3s_servers'][0]) }}:6443"
+k3s_binary_suffix_map:
+  x86_64: ""
+  aarch64: "-arm64"
+k3s_checksum_suffix_map:
+  x86_64: amd64
+  aarch64: arm64
+k3s_release_url: "https://github.com/k3s-io/k3s/releases/download/{{ k3s_version | urlencode }}"
+# Traefik is disabled: ingress is handled by a Gateway API implementation deployed via GitOps.
+k3s_disable: [traefik]
+k3s_secrets_encryption: true
+k3s_audit_log: true

@@ -1,0 +1,25 @@
+# {{ ansible_managed }}
+{% if k3s_role == 'server' %}
+write-kubeconfig-mode: "0600"
+secrets-encryption: {{ k3s_secrets_encryption | lower }}
+protect-kernel-defaults: false
+disable:
+{% for c in k3s_disable %}
+  - {{ c }}
+{% endfor %}
+{% if k3s_audit_log %}
+kube-apiserver-arg:
+  - "audit-policy-file=/etc/rancher/k3s/audit-policy.yaml"
+  - "audit-log-path=/var/lib/rancher/k3s/server/logs/audit.log"
+  - "audit-log-maxage=30"
+  - "audit-log-maxbackup=10"
+  - "audit-log-maxsize=100"
+{% endif %}
+tls-san:
+  - "{{ ansible_host | default(inventory_hostname) }}"
+{% else %}
+server: "{{ k3s_server_url }}"
+token: "{{ k3s_token }}"
+{% endif %}
+node-label:
+  - "topology.kubernetes.io/zone={{ k3s_zone | default('zone-a') }}"

@@ -1,0 +1,26 @@
+# Full provisioning: every host gets the baseline, cluster hosts additionally k3s.
+- name: Baseline for all hosts
+  hosts: all
+  become: true
+  roles:
+    - base
+    - ssh_hardening
+    - firewall
+    - node_exporter
+
+- name: K3s servers
+  hosts: k3s_servers
+  become: true
+  serial: 1          # one control-plane node at a time
+  roles:
+    - role: k3s
+      vars:
+        k3s_role: server
+
+- name: K3s agents
+  hosts: k3s_agents
+  become: true
+  roles:
+    - role: k3s
+      vars:
+        k3s_role: agent
