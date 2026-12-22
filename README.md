@@ -4,6 +4,10 @@ Ansible for bringing bare Debian/Ubuntu machines (on-premises VMs, edge hosts, a
 hardened, monitored baseline and turning them into a **k3s** Kubernetes cluster. Tested with
 **Molecule** (converge → idempotence → verify) on Ubuntu 24.04 and Debian 12.
 
+![Output of the checks in ansible-linux-provisioning](docs/images/demo.png)
+
+*Every role runs twice on two systems, then the result is checked. From the CI log, shortened.*
+
 ## Roles
 
 | Role | Does | Notable details |
@@ -60,7 +64,7 @@ reload failed in a container. k3s is excluded from Molecule for the same reason 
 
 **Why k3s.** For on-premises or edge environments it is a CNCF-conformant Kubernetes in a single
 binary with low resource use. Traefik is disabled so ingress follows the same Gateway API
-approach as in [`gitops-kubernetes-platform`](../gitops-kubernetes-platform). For larger
+approach as in [`gitops-kubernetes-platform`](https://github.com/devdatapl/gitops-kubernetes-platform). For larger
 on-prem estates, RKE2 or OpenShift would be the alternatives (stricter defaults, vendor
 support).
 
